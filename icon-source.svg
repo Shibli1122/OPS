@@ -1,0 +1,130 @@
+# Al Farooq Optics — Inventory & POS Desktop App
+
+A complete offline desktop application for managing inventory and sales at **Al Farooq Optics**. Built with Electron + React, backed by a local SQLite database file stored on your own PC — no internet connection or external server required to run it day-to-day.
+
+---
+
+## 1. What you're getting
+
+- **Owner Portal**: dashboard (revenue, profit, low-stock alerts, top sellers), full inventory management for Frames / Lenses / Contact Lenses, CSV bulk upload, supplier tracking, staff account management, sales reports (daily/weekly/monthly), shop settings (used on printed receipts).
+- **Worker Portal**: quick stock search (shows only "In Stock" / "Out of Stock", never cost price or profit), a full POS sale flow with cart, a prescription input form (Right/Left Eye: SPH, CYL, Axis, ADD), automatic stock deduction on sale, out-of-stock handling with a "Custom Order to Lab" flag, and a printable sale slip with barcode and order number.
+- **Security**: passwords are hashed with bcrypt; role checks are enforced in the Electron **main process** (not just hidden in the UI), so a worker account genuinely cannot reach owner-only actions even if they tried to manipulate the interface.
+- **Data**: a single SQLite file, stored in your Windows/Mac/Linux user-data folder, survives app updates and reinstalls. You can back it up by simply copying that one file.
+
+---
+
+## 2. Prerequisites (install once)
+
+You need **Node.js** (which includes npm) installed on the PC you'll run this on.
+
+1. Go to https://nodejs.org and download the **LTS** version for your OS (Windows/Mac/Linux).
+2. Install it normally (next, next, finish).
+3. Confirm it worked — open Command Prompt / Terminal and run:
+   ```
+   node -v
+   npm -v
+   ```
+   You should see version numbers (Node 18 or newer is fine).
+
+---
+
+## 3. First-time setup
+
+1. Unzip this project folder anywhere on your PC, e.g. `C:\AlFarooqOptics` or `~/AlFarooqOptics`.
+2. Open a terminal **inside that folder** (on Windows: open the folder, type `cmd` in the address bar and hit Enter; on Mac: right-click the folder → "New Terminal at Folder").
+3. Install dependencies:
+   ```
+   npm install
+   ```
+   This downloads everything the app needs, including the SQLite engine (`better-sqlite3`), which compiles/downloads a small native binary automatically. This step needs internet access; everything after this works fully offline.
+
+---
+
+## 4. Running the app
+
+### Option A — Development mode (fastest way to try it out)
+```
+npm run dev
+```
+This opens the app in a desktop window. Use this while you're testing or making changes.
+
+### Option B — Build a real installable desktop app (recommended for daily shop use)
+```
+npm run dist
+```
+This produces an installer in the `release/` folder:
+- **Windows** → `release/Al Farooq Optics POS Setup x.x.x.exe`
+- **Linux** → `release/Al Farooq Optics POS-x.x.x.AppImage`
+- **Mac** → `release/Al Farooq Optics POS-x.x.x.dmg`
+
+Run that installer on the shop PC. It installs like any normal Windows/Mac/Linux application, adds a Start Menu / Desktop shortcut, and from then on your staff just double-click the icon — no terminal, no npm, nothing technical involved.
+
+> Build the installer on the same type of machine you'll deploy to (build on Windows for a Windows shop PC, etc.) unless you're comfortable with cross-platform packaging.
+
+---
+
+## 5. First login
+
+On first launch, the app automatically creates the database and one default Owner account:
+
+| Field | Value |
+|---|---|
+| Username | `owner` |
+| Password | `admin123` |
+
+**Log in immediately and do two things:**
+1. Go to **Shop Settings** → fill in your real shop address, phone number, and currency symbol (these print on every receipt).
+2. Go to **Staff Accounts** → create real Worker logins for your staff. You can also change the owner password by editing the owner account itself.
+
+---
+
+## 6. Where your data lives (and how to back it up)
+
+The SQLite database file is stored outside the app folder, in your OS's standard per-app data directory, so it's never deleted by reinstalling or updating the app:
+
+- **Windows**: `C:\Users\<YourName>\AppData\Roaming\alfarooq-optics-pos\alfarooq_optics.db`
+- **Mac**: `~/Library/Application Support/alfarooq-optics-pos/alfarooq_optics.db`
+- **Linux**: `~/.config/alfarooq-optics-pos/alfarooq_optics.db`
+
+**To back up:** just copy that one `.db` file somewhere safe (a USB drive, Google Drive folder, etc.) regularly — ideally daily, at closing time. To restore on a new PC, install the app once, close it, then replace the freshly-created `.db` file with your backup.
+
+---
+
+## 7. Day-to-day usage notes
+
+- **CSV Bulk Upload** (Owner → Inventory pages): click "Download Template" to get the exact column headers needed, fill it in Excel/Google Sheets, save as CSV, then upload.
+- **Out-of-stock sales**: if a worker tries to sell an item with 0 stock, the POS will ask whether to log it as a "Custom Order to Lab" — this records the sale without touching inventory counts, since it'll be specially ordered.
+- **Printing receipts**: after completing a sale, click "Print Sale Slip" — this uses your PC's normal print dialog, so connect any receipt/thermal or regular printer the usual Windows/Mac way beforehand.
+- **Theme**: each user can toggle Light/Dark mode from the sidebar; it's remembered on that PC.
+
+---
+
+## 8. Project structure (for future developers/maintenance)
+
+```
+alfarooq-optics/
+├── electron/              # Main process (Node.js side) — this is where real security lives
+│   ├── main.js            # Creates the app window, wires everything up
+│   ├── preload.js         # The ONLY bridge the UI can use to talk to the backend
+│   ├── database.js        # Creates/seeds the SQLite database on first run
+│   └── ipcHandlers.js     # All business logic: CRUD, sales, reports, role checks
+├── src/
+│   ├── db/schema.sql       # Full database schema (tables, columns, constraints)
+│   ├── pages/owner/        # Owner-only screens
+│   ├── pages/worker/       # Worker-only screens
+│   ├── components/         # Shared UI pieces (buttons, cards, receipt, CSV modal)
+│   └── auth/                # Login session state + route guards
+└── package.json
+```
+
+To change the shop name in code defaults (not just Settings), see `electron/database.js`. To add new fields to any inventory type, update `src/db/schema.sql`, then the matching handler in `electron/ipcHandlers.js`, then the matching form in `src/pages/owner/Inventory*.jsx`.
+
+---
+
+## 9. Troubleshooting
+
+**`npm install` fails on `better-sqlite3`** — this usually means it couldn't download its prebuilt binary. Make sure you have an active internet connection during this one step, then retry `npm install`. If it persists, install Python 3 and the "Desktop development with C++" workload (Windows) or Xcode Command Line Tools (Mac) so it can compile from source as a fallback.
+
+**Forgot the owner password** — close the app, delete the database file (see section 6 for the path) and restart; this recreates a fresh database with the default `owner` / `admin123` login. ⚠️ This erases all data, so only do this if you have no data yet or have a backup.
+
+**App won't open after building** — try running it from `npm run dev` first to see any error message in the dev console, then re-run `npm run dist`.

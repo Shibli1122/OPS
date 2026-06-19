@@ -1,0 +1,45 @@
+import React, { useEffect, useState } from 'react';
+import { PageHeader, Card, Button, Input } from '../../components/Shared.jsx';
+import { useAuth } from '../../auth/AuthContext.jsx';
+
+export default function ShopSettings() {
+  const { user } = useAuth();
+  const [form, setForm] = useState(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => { window.api.getShopSettings().then(setForm); }, []);
+
+  const save = async () => {
+    await window.api.updateShopSettings(form, user);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  };
+
+  if (!form) return null;
+
+  return (
+    <div>
+      <PageHeader title="Shop Settings" subtitle="This information appears on every printed sale slip" />
+
+      <Card style={{ maxWidth: 560 }}>
+        <div style={{ display: 'grid', gap: 16 }}>
+          <Field label="Shop Name"><Input value={form.shop_name} onChange={e => setForm({ ...form, shop_name: e.target.value })} /></Field>
+          <Field label="Address"><Input value={form.address || ''} onChange={e => setForm({ ...form, address: e.target.value })} /></Field>
+          <Field label="Phone"><Input value={form.phone || ''} onChange={e => setForm({ ...form, phone: e.target.value })} /></Field>
+          <Field label="Email"><Input value={form.email || ''} onChange={e => setForm({ ...form, email: e.target.value })} /></Field>
+          <Field label="Currency Symbol"><Input value={form.currency_symbol || ''} onChange={e => setForm({ ...form, currency_symbol: e.target.value })} style={{ maxWidth: 120 }} /></Field>
+          <Field label="Receipt Footer Message"><Input value={form.receipt_footer || ''} onChange={e => setForm({ ...form, receipt_footer: e.target.value })} /></Field>
+        </div>
+
+        <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginTop: 22 }}>
+          <Button variant="primary" onClick={save}>Save Settings</Button>
+          {saved && <span style={{ color: 'var(--teal)', fontSize: 13, fontWeight: 600 }}>✓ Saved</span>}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function Field({ label, children }) {
+  return <div><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-soft)', display: 'block', marginBottom: 5 }}>{label}</label>{children}</div>;
+}

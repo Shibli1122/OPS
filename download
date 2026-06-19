@@ -1,0 +1,82 @@
+import React, { useEffect, useState } from 'react';
+import { PageHeader, Card, Button, Input, Select } from '../../components/Shared.jsx';
+import { useAuth } from '../../auth/AuthContext.jsx';
+
+const empty = { id: null, name: '', type: 'frame_supplier', contact_person: '', phone: '', email: '', address: '', notes: '' };
+const typeLabels = { frame_supplier: 'Frame Supplier', optical_lab: 'Optical Lab', contact_lens_supplier: 'Contact Lens Supplier', other: 'Other' };
+
+export default function Suppliers() {
+  const { user } = useAuth();
+  const [suppliers, setSuppliers] = useState([]);
+  const [form, setForm] = useState(null);
+
+  const load = () => window.api.listSuppliers().then(setSuppliers);
+  useEffect(() => { load(); }, []);
+
+  const save = async () => { await window.api.upsertSupplier(form, user); setForm(null); load(); };
+  const remove = async (id) => { if (confirm('Remove this supplier?')) { await window.api.deleteSupplier(id, user); load(); } };
+
+  return (
+    <div>
+      <PageHeader title="Suppliers & Labs" subtitle="Frame suppliers and optical labs you work with"
+        actions={<Button variant="primary" onClick={() => setForm(empty)}>+ Add Supplier</Button>} />
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 16 }}>
+        {suppliers.map(s => (
+          <Card key={s.id}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <div>
+                <div style={{ fontWeight: 700, fontSize: 15 }}>{s.name}</div>
+                <div style={{ fontSize: 11.5, color: 'var(--brass)', fontWeight: 600, marginTop: 2 }}>{typeLabels[s.type]}</div>
+              </div>
+              <div>
+                <Button variant="ghost" onClick={() => setForm({ ...s })}>Edit</Button>
+                <Button variant="ghost" onClick={() => remove(s.id)} style={{ color: 'var(--danger)' }}>Remove</Button>
+              </div>
+            </div>
+            <div style={{ marginTop: 12, fontSize: 13, color: 'var(--ink-soft)', lineHeight: 1.7 }}>
+              {s.contact_person && <div>Contact: {s.contact_person}</div>}
+              {s.phone && <div>Phone: <span className="mono">{s.phone}</span></div>}
+              {s.email && <div>Email: {s.email}</div>}
+              {s.address && <div>Address: {s.address}</div>}
+              {s.notes && <div style={{ marginTop: 6, fontStyle: 'italic' }}>{s.notes}</div>}
+            </div>
+          </Card>
+        ))}
+        {suppliers.length === 0 && <Card><p style={{ color: 'var(--ink-faint)' }}>No suppliers added yet.</p></Card>}
+      </div>
+
+      {form && (
+        <div style={overlay}>
+          <div style={modal}>
+            <h3 style={{ marginBottom: 18 }}>{form.id ? 'Edit Supplier' : 'Add Supplier'}</h3>
+            <div style={{ display: 'grid', gap: 14 }}>
+              <Field label="Name *"><Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></Field>
+              <Field label="Type">
+                <Select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
+                  {Object.entries(typeLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </Select>
+              </Field>
+              <Field label="Contact Person"><Input value={form.contact_person || ''} onChange={e => setForm({ ...form, contact_person: e.target.value })} /></Field>
+              <Field label="Phone"><Input value={form.phone || ''} onChange={e => setForm({ ...form, phone: e.target.value })} /></Field>
+              <Field label="Email"><Input value={form.email || ''} onChange={e => setForm({ ...form, email: e.target.value })} /></Field>
+              <Field label="Address"><Input value={form.address || ''} onChange={e => setForm({ ...form, address: e.target.value })} /></Field>
+              <Field label="Notes"><Input value={form.notes || ''} onChange={e => setForm({ ...form, notes: e.target.value })} /></Field>
+            </div>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 20 }}>
+              <Button variant="ghost" onClick={() => setForm(null)}>Cancel</Button>
+              <Button variant="primary" onClick={save} disabled={!form.name}>Save Supplier</Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Field({ label, children }) {
+  return <div><label style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink-soft)', display: 'block', marginBottom: 5 }}>{label}</label>{children}</div>;
+}
+
+const overlay = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 };
+const modal = { background: 'var(--bg-elevated)', borderRadius: 14, padding: 28, width: 480, border: '1px solid var(--border)', boxShadow: 'var(--shadow-pop)', maxHeight: '90vh', overflowY: 'auto' };
